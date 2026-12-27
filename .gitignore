@@ -1,0 +1,5 @@
+﻿node_modules/
+.DS_Store
+data/.session_secret
+data/users_db.json
+*.pre_master_audit_backup
