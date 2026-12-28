@@ -1,0 +1,2 @@
+(this.webpackJsonplockdowncricket=this.webpackJsonplockdowncricket||[]).push([[23],{289:function(e,t,n){"use strict";n.r(t);var c=n(9),o=n(10),r=n(12),a=n(11),i=n(1),u=n.n(i),l=(n(6),n(20),n(0),function(e){Object(r.a)(n,e);var t=Object(a.a)(n);function n(){return Object(c.a)(this,n),t.apply(this,arguments)}return Object(o.a)(n,[{key:"render",value:function(){return u.a.createElement("div",null,"Solo Mode")}}]),n}(u.a.Component));t.default=l}}]);
+//# sourceMappingURL=Solo.71566913.chunk.js.map

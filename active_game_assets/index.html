@@ -1,0 +1,846 @@
+<!doctype html><html lang="en"><head>
+
+<style>
+
+/* Fix UI option visibility & scrolling issues */
+
+.si-gp__wrap.si-p11 .si-gp__bot {
+
+    position: fixed !important;
+
+    bottom: 8px !important;
+
+    left: 0 !important;
+
+    right: 0 !important;
+
+    height: 65px !important;
+
+    display: flex !important;
+
+    align-items: center !important;
+
+    justify-content: center !important;
+
+    z-index: 999999 !important;
+
+    background: rgba(0, 15, 45, 0.9) !important;
+
+    border-top: 1px solid rgba(255, 255, 255, 0.25) !important;
+
+}
+
+.si-gp__wrap.si-p11 .si-gp__mid {
+
+    min-height: 380px !important;
+
+    max-height: calc(100vh - 160px) !important;
+
+    padding-bottom: 75px !important;
+
+    overflow-y: auto !important;
+
+}
+
+.si-btn__primary, .si-btn__secondary {
+
+    opacity: 1 !important;
+
+    pointer-events: auto !important;
+
+    cursor: pointer !important;
+
+}
+
+
+
+.si-gp__mid {
+
+    min-height: 480px !important;
+
+    height: auto !important;
+
+    max-height: 520px !important;
+
+    opacity: 1 !important;
+
+    visibility: visible !important;
+
+    display: block !important;
+
+}
+
+.ScrollbarsCustom {
+
+    min-height: 480px !important;
+
+    height: 100% !important;
+
+}
+
+.ScrollbarsCustom-Content {
+
+    opacity: 1 !important;
+
+    visibility: visible !important;
+
+}
+
+.optionwrp, .scrollLeague {
+
+    opacity: 1 !important;
+
+    visibility: visible !important;
+
+    display: block !important;
+
+}
+
+.si-plyr__item {
+
+    opacity: 1 !important;
+
+    visibility: visible !important;
+
+}
+
+button.si-btn { -webkit-appearance: none !important; appearance: none !important; border: 0 !important; font: inherit !important; }
+button.si-btn__primary { background: linear-gradient(to bottom, #f5cf1a 0%, #ff9b00 100%) !important; color: #fff !important; }
+button.si-btn__secondary { border: 1px solid #1bc7ff !important; background: radial-gradient(circle at 44.91% 35.29%, #3e3e3e 0%, #000 100%) !important; color: #fff !important; }
+button.si-btn__green { background: linear-gradient(180deg, #06ef01 -14.26%, #00a407 105%) !important; color: #fff !important; }
+button.si-btn.si-disabled { opacity: .5 !important; pointer-events: none !important; }
+</style>
+
+
+
+<script>
+(function() {
+    if (typeof window === "undefined" || !window.location) return;
+    var h = window.location.hostname || "";
+    if (h === "localhost" || h === "127.0.0.1" || h === "lockdown-cricket.onrender.com" || h.indexOf(".trycloudflare.com") !== -1 || h.indexOf(".lhr.life") !== -1) {
+        window.__LIVE_SERVER_URL = window.location.origin;
+    } else {
+        window.__LIVE_SERVER_URL = "https://lockdown-cricket.onrender.com";
+    }
+})();
+</script>
+<script src="./socket.io.min.js"></script>
+<script src="./offline_bundle.js"></script>
+
+<script>
+
+// 1. On-Screen Visual Log Overlay
+
+(function() {
+
+    var logs = [];
+
+    function renderLogs() {
+
+        var el = document.getElementById('debug-log-overlay');
+
+        if (!el) {
+
+            el = document.createElement('div');
+
+            el.id = 'debug-log-overlay';
+
+            el.style.cssText = "display:none;position:fixed;bottom:0;left:0;right:0;max-height:45vh;background:rgba(0,0,0,0.85);color:#00ff66;font-size:11px;font-family:monospace;padding:6px;z-index:9999999;overflow-y:auto;pointer-events:none;white-space:pre-wrap;border-top:2px solid #00ff66;";
+
+            if (document.body) {
+
+                document.body.appendChild(el);
+
+            } else {
+
+                document.addEventListener('DOMContentLoaded', function() {
+
+                    document.body.appendChild(el);
+
+                });
+
+            }
+
+        }
+
+        if (el) {
+
+            el.innerText = logs.slice(-8).join("\n");
+
+        }
+
+    }
+
+
+
+    function addLog(tag, args) {
+
+        var msg = "";
+
+        try {
+
+            msg = Array.prototype.slice.call(args).map(function(a) {
+
+                return (typeof a === 'object') ? JSON.stringify(a) : String(a);
+
+            }).join(" ");
+
+        } catch(e) { msg = String(args[0]); }
+
+        logs.push(tag + " " + msg);
+
+        renderLogs();
+
+    }
+
+
+
+    var _log = console.log, _err = console.error, _warn = console.warn;
+
+    console.log = function() { addLog("[LOG]", arguments); _log.apply(console, arguments); };
+
+    console.error = function() { addLog("❌[ERR]", arguments); _err.apply(console, arguments); };
+
+    console.warn = function() { addLog("⚠️[WARN]", arguments); _warn.apply(console, arguments); };
+
+
+
+    window.onerror = function(msg, url, line, col, err) {
+
+        addLog("🚨[FATAL]", [msg, "at", (url ? url.split('/').pop() : 'inline') + ":" + line + ":" + col]);
+
+        return true;
+
+    };
+
+    window.addEventListener('unhandledrejection', function(event) {
+
+        addLog("💥[REJECT]", [event.reason ? (event.reason.message || event.reason) : "unknown"]);
+
+        event.preventDefault();
+
+    });
+
+})();
+
+
+
+// 2. Android WebView Environment
+
+window.isWebView = true;
+
+window.getNativeDeviceId = function() { return "device_mobile_android_07"; };
+
+
+
+// 3. Ensure Route navigates to Home
+
+if (!window.location.hash || window.location.hash === '#' || window.location.hash === '#/') {
+
+    window.location.hash = '#/home';
+
+}
+
+
+
+// 4. Pre-populated Storage & Auto-Login
+
+try {
+
+    localStorage.setItem("isTutorialShown", "true");
+
+    // Keep the player's saved sound preference.
+
+    // Keep the player's saved music preference.
+
+    localStorage.setItem("isFirstTimeUser", "false");
+
+    if (!localStorage.getItem("selectedCommentary")) {
+
+        localStorage.setItem("selectedCommentary", "1"); // Default: Tracer bullet
+
+    }
+
+} catch(e) {}
+
+
+
+var dummyUser = {
+
+    GUID: "user_cricket_07",
+
+    guid: "user_cricket_07",
+
+    userName: "CricketCaptain",
+
+    isRegistered: "1",
+
+    isVerified: "1",
+
+    totalCoins: 10000,
+
+    clientId: 1
+
+};
+
+window.__LC_USER = dummyUser;
+
+var userStr = JSON.stringify(dummyUser);
+
+try {
+
+    document.cookie = "DMCRK_RAW=" + encodeURIComponent(userStr) + "; path=/; max-age=31536000";
+
+    document.cookie = "DMCRK_007=guest_token_123; path=/; max-age=31536000";
+
+    localStorage.setItem("DMCRK_RAW", encodeURIComponent(userStr));
+
+    localStorage.setItem("DMCRK_007", "guest_token_123");
+
+} catch(e) {}
+
+
+
+// 5. Robust Game Audio Manager (No-Duck on TalkBack/CCCSR, No-Duplicate)
+
+window.__GameAudioManager = {
+
+    bgAudio: null,
+
+    isMusicOn: function() {
+
+        try { return localStorage.getItem("isMusicOn") !== "false"; } catch(e) { return true; }
+
+    },
+
+    isSoundOn: function() {
+
+        try { return localStorage.getItem("isSoundOn") !== "false"; } catch(e) { return true; }
+
+    },
+
+    playBGM: function(fileName) {
+
+        if (!fileName || !this.isMusicOn() || window.isMuted) {
+
+            this.stopBGM();
+
+            return;
+
+        }
+
+        var clean = fileName.replace(/\.mp3$/i, '').replace(/^(audios\/|static-assets\/audios\/)/i, '');
+
+        if (!clean) {
+
+            this.stopBGM();
+
+            return;
+
+        }
+
+
+
+        if (!this.bgAudio) {
+
+            this.bgAudio = new Audio();
+
+            this.bgAudio.id = "global_game_bgm";
+
+            this.bgAudio.loop = true;
+
+            this.bgAudio.preload = "auto";
+
+        }
+
+
+
+        var expectedEnd = clean + '.mp3';
+
+        if (!this.bgAudio.paused && this.bgAudio.src && this.bgAudio.src.indexOf(expectedEnd) !== -1) {
+
+            this.bgAudio.volume = 0.35; // NORMAL VOLUME, stays steady!
+
+            return;
+
+        }
+
+
+
+        this.bgAudio.src = './' + clean + '.mp3';
+        this.bgAudio.volume = 0.35; // NORMAL VOLUME, immune to Android OS ducking on TalkBack/CCCSR swipe!
+        var p = this.bgAudio.play();
+        if (p !== undefined) {
+            p.catch(function(err) {
+                if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return;
+                if (window.__GameAudioManager.bgAudio && window.__GameAudioManager.bgAudio.error) {
+                    window.__GameAudioManager.bgAudio.src = './audios/' + clean + '.mp3';
+                    window.__GameAudioManager.bgAudio.play().catch(function(){});
+                }
+            });
+        }
+
+    },
+
+    stopBGM: function() {
+
+        if (this.bgAudio) {
+
+            try {
+
+                this.bgAudio.pause();
+
+                this.bgAudio.currentTime = 0;
+
+            } catch(e) {}
+
+        }
+
+    },
+
+    playCommentary: function(fileName) {
+        this.playSFX(fileName, true);
+    },
+
+    playSFX: function(fileName, isCommentary) {
+        if (!fileName || !this.isSoundOn() || window.isMuted) return;
+        var clean = fileName.replace(/\.mp3$/i, '').replace(/^(audios\/|static-assets\/audios\/)/i, '');
+        if (!clean) return;
+        var isComm = !!isCommentary || clean.indexOf('tg_') === 0 || clean.indexOf('h_') === 0 || clean.indexOf('rs_') === 0 || clean.indexOf('comm_') === 0;
+
+        if (this._inSFX) return;
+        this._inSFX = true;
+        try {
+        // Try Native appInterface SoundPool first (skip JS fallback to prevent recursion)
+        var playedNatively = false;
+        if (window.appInterface && !window.appInterface.__isFallback && typeof window.appInterface.playSounds === "function") {
+            try {
+                window.appInterface.playSounds(clean, false, isComm);
+                playedNatively = true;
+            } catch(e) {
+                playedNatively = false;
+            }
+        }
+
+        // HTML5 Audio fallback / guarantee if native interface absent
+        if (!playedNatively) {
+            try {
+                var sfx = new Audio('./' + clean + '.mp3');
+                sfx.volume = isComm ? 1.0 : 0.8;
+                var p = sfx.play();
+                if (p !== undefined) {
+                    p.catch(function(err) {
+                        if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return;
+                        if (sfx.error) {
+                            var sfx2 = new Audio('./audios/' + clean + '.mp3');
+                            sfx2.volume = isComm ? 1.0 : 0.8;
+                            sfx2.play().catch(function(){});
+                        }
+                    });
+                }
+            } catch(e) {}
+        }
+        } finally { this._inSFX = false; }
+    }
+};
+
+// Global Accessibility & TTS Engine
+window.speakTTS = function(text) {
+    if (!text) return;
+    try {
+        if (typeof window.announceLive === "function") {
+            window.announceLive(text);
+        } else {
+            var liveEl = document.getElementById('a11y-live-announcer');
+            if (liveEl) {
+                liveEl.innerText = '';
+                setTimeout(function() { liveEl.innerText = text; }, 50);
+            }
+        }
+    } catch(e) {}
+};
+
+
+
+// Fallback appInterface dummy if not present
+
+if (typeof window.appInterface === "undefined" || !window.appInterface) {
+
+    window.appInterface = {
+        __isFallback: true,
+        playSounds: function(fileName, isBackground, isAudioCommentary) {
+
+            if (isBackground) {
+
+                fileName ? window.__GameAudioManager.playBGM(fileName) : window.__GameAudioManager.stopBGM();
+
+            } else {
+
+                window.__GameAudioManager.playSFX(fileName, isAudioCommentary);
+
+            }
+
+        }
+
+    };
+
+}
+
+
+
+// 6. Comprehensive TalkBack & CCCSR Accessibility Engine
+
+(function setupTalkBackAccessibility() {
+
+    function announceLive(msg) {
+
+        var liveEl = document.getElementById('a11y-live-announcer');
+
+        if (!liveEl) {
+
+            liveEl = document.createElement('div');
+
+            liveEl.id = 'a11y-live-announcer';
+
+            liveEl.setAttribute('aria-live', 'assertive');
+
+            liveEl.setAttribute('aria-atomic', 'true');
+
+            liveEl.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;';
+
+            (document.body || document.documentElement).appendChild(liveEl);
+
+        }
+
+        liveEl.innerText = msg;
+    }
+    window.announceLive = announceLive;
+
+    var SKIP_TAGS = { SCRIPT: 1, STYLE: 1, SVG: 1, PATH: 1, HEAD: 1, META: 1, LINK: 1, NOSCRIPT: 1 };
+
+    function enhanceElement(el) {
+        if (!el || el.nodeType !== 1) return;
+        var tag = el.tagName;
+        if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'SVG' || tag === 'PATH' || tag === 'HEAD' || tag === 'META' || tag === 'LINK' || tag === 'NOSCRIPT') return;
+        var txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        var upperTxt = txt.toUpperCase();
+        var cls = (typeof el.className === 'string') ? el.className : '';
+
+        function bindKeyboardClick(node) {
+            if (!node || node.dataset.a11yKeyBound === '1') return;
+            node.dataset.a11yKeyBound = '1';
+            node.addEventListener('keydown', function(ev) {
+                if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    node.click();
+                }
+            });
+        }
+
+        function deriveSmartLabel(node, fallback) {
+            var existing = node.getAttribute('aria-label');
+            if (existing && existing.trim() && existing.trim() !== 'Button') return existing.trim();
+            var t = (node.textContent || '').replace(/\s+/g, ' ').trim();
+            if (t && t.length <= 60) return t;
+            var title = node.getAttribute('title');
+            if (title && title.trim()) return title.trim();
+            var img = node.querySelector && node.querySelector('img[alt]');
+            if (img && img.getAttribute('alt') && img.getAttribute('alt').trim()) return img.getAttribute('alt').trim();
+            var c = (typeof node.className === 'string') ? node.className.toLowerCase() : '';
+            if (c.indexOf('back') !== -1 || c.indexOf('arrow-left') !== -1) return 'Back';
+            if (c.indexOf('close') !== -1) return 'Close';
+            if (c.indexOf('sound') !== -1 || c.indexOf('volume') !== -1) return 'Toggle Sound';
+            if (c.indexOf('music') !== -1) return 'Toggle Music';
+            if (c.indexOf('setting') !== -1) return 'Settings';
+            if (c.indexOf('menu') !== -1 || c.indexOf('more') !== -1) return 'Menu';
+            if (c.indexOf('score') !== -1) return 'View Scorecard';
+            if (c.indexOf('emoji') !== -1) return 'Emoji';
+            if (c.indexOf('help') !== -1 || c.indexOf('info') !== -1) return 'Help';
+            return fallback || 'Activate control';
+        }
+
+        // Back / Close buttons
+        if (cls.indexOf('si-menu__back') !== -1 || cls.indexOf('ldc-arrow-left') !== -1) {
+            el.setAttribute('role', 'button');
+            el.setAttribute('tabindex', '0');
+            if (!el.getAttribute('aria-label') || el.getAttribute('aria-label') === 'Button') el.setAttribute('aria-label', 'Back');
+            bindKeyboardClick(el);
+            return;
+        }
+        if (cls.indexOf('si-popup__close') !== -1 || cls.indexOf('ldc-close') !== -1 || cls.indexOf('si-toast__close') !== -1) {
+            el.setAttribute('role', 'button');
+            el.setAttribute('tabindex', '0');
+            el.setAttribute('aria-label', 'Close');
+            bindKeyboardClick(el);
+            return;
+        }
+
+        // Home mode cards, Team, Format, Venue list items (si-list__item)
+        if (cls.indexOf('si-list__item') !== -1) {
+            el.setAttribute('role', 'button');
+            el.setAttribute('tabindex', '0');
+            el.setAttribute('aria-label', deriveSmartLabel(el, 'Menu option'));
+            bindKeyboardClick(el);
+            return;
+        }
+
+        // Coin Toss
+        if (cls.indexOf('si-toss__coin') !== -1) {
+            el.setAttribute('role', 'button');
+            el.setAttribute('tabindex', '0');
+            el.setAttribute('aria-label', 'Coin Toss: Press Enter or double tap to flip');
+            bindKeyboardClick(el);
+            return;
+        }
+
+        // Field outcome plots (.si-field__plot) -> meaningful text alternative
+        if (cls.indexOf('si-field__plot') !== -1 && cls.indexOf('si-field__plot-') === -1) {
+            var plotLabel = txt;
+            if (cls.indexOf('si-wicket') !== -1 || upperTxt === 'W') plotLabel = 'Wicket';
+            else if (upperTxt === 'WD') plotLabel = 'Wide ball';
+            else if (upperTxt === 'LB') plotLabel = 'Leg bye';
+            else if (upperTxt === 'NB') plotLabel = 'No ball';
+            else if (txt) plotLabel = txt.replace(/\n/g, ' ');
+            if (plotLabel) {
+                el.setAttribute('role', 'img');
+                el.setAttribute('aria-label', plotLabel);
+            }
+            return;
+        }
+
+        // Hide decorative dice inside field plots so TalkBack does not announce 10 identical "Dice" items
+        if (cls.indexOf('si-dice') !== -1) {
+            if (el.closest && el.closest('.si-field__plot')) {
+                el.setAttribute('aria-hidden', 'true');
+                el.removeAttribute('role');
+                el.removeAttribute('aria-label');
+                el.removeAttribute('tabindex');
+            } else if (!el.getAttribute('aria-label')) {
+                el.setAttribute('aria-label', 'Dice');
+            }
+            return;
+        }
+
+        // Batting DEFEND / ATTACK (including bare SPAN controls!)
+        if (cls.indexOf('si-defAtt__def') !== -1 || ((tag === 'BUTTON' || tag === 'SPAN') && upperTxt === 'DEFEND')) {
+            var defTarget = (tag === 'SPAN' && el.parentElement && el.parentElement.classList && el.parentElement.classList.contains('si-btn')) ? el.parentElement : el;
+            defTarget.setAttribute('role', 'button');
+            defTarget.setAttribute('tabindex', '0');
+            defTarget.setAttribute('aria-label', 'Defend (1 Dice)');
+            bindKeyboardClick(defTarget);
+            return;
+        }
+        if (cls.indexOf('si-defAtt__att') !== -1 || ((tag === 'BUTTON' || tag === 'SPAN') && upperTxt === 'ATTACK')) {
+            var attTarget = (tag === 'SPAN' && el.parentElement && el.parentElement.classList && el.parentElement.classList.contains('si-btn')) ? el.parentElement : el;
+            attTarget.setAttribute('role', 'button');
+            attTarget.setAttribute('tabindex', '0');
+            attTarget.setAttribute('aria-label', 'Attack (2 Dice)');
+            bindKeyboardClick(attTarget);
+            return;
+        }
+
+        // Bowling 6 delivery cards (often bare clickable SPAN or LI in .si-card__stack)
+        if (/^(YORKER|SLOWER BALL|GOOD LENGTH|SHORT BALL|BOUNCER|FULL TOSS)$/.test(upperTxt)) {
+            var cardTarget = (el.closest && el.closest('li')) || el;
+            if (!cardTarget.classList.contains('si-disabled')) {
+                cardTarget.setAttribute('role', 'button');
+                cardTarget.setAttribute('tabindex', '0');
+                cardTarget.setAttribute('aria-label', 'Bowl ' + txt);
+                bindKeyboardClick(cardTarget);
+            }
+            return;
+        }
+
+        // Hide decorative empty icons so TalkBack never says "Blank"
+        if ((tag === 'SPAN' || tag === 'I') && !txt && !el.getAttribute('aria-label') && !el.getAttribute('role') && !el.onclick) {
+            el.setAttribute('aria-hidden', 'true');
+            return;
+        }
+
+        // Generic buttons / .si-btn
+        if (tag === 'BUTTON' || cls.indexOf('si-btn') !== -1) {
+            if (!el.getAttribute('tabindex') && cls.indexOf('si-disabled') === -1) el.setAttribute('tabindex', '0');
+            if (!el.getAttribute('role')) el.setAttribute('role', 'button');
+            if (!el.getAttribute('aria-label') || el.getAttribute('aria-label') === 'Button') {
+                el.setAttribute('aria-label', deriveSmartLabel(el, 'Action'));
+            }
+            bindKeyboardClick(el);
+        }
+    }
+
+    var lastFocusedModal = null;
+    var auditTimer = null;
+    function scheduleAudit() {
+        if (auditTimer) return;
+        auditTimer = setTimeout(function() { auditTimer = null; runAudit(); }, 180);
+    }
+    function bindKeyClickOnce(node) {
+        if (!node || node.dataset.a11yKeyBound === '1') return;
+        node.dataset.a11yKeyBound = '1';
+        node.addEventListener('keydown', function(ev) {
+            if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') {
+                ev.preventDefault();
+                ev.stopPropagation();
+                node.click();
+            }
+        });
+    }
+    function formatCardLabel(raw) {
+        var clean = (raw || '').replace(/Select/gi, '').replace(/\s+/g, ' ').trim();
+        clean = clean.replace(/([a-z])([A-Z])/g, '$1 $2').trim();
+        return clean || 'Delivery';
+    }
+    function runAudit() {
+        // #18: Prevent desktop .si-gp__wrap from scrolling score bar/over tracker out of view
+        var gpWrap = document.querySelector('.si-gp__wrap');
+        if (gpWrap && gpWrap.scrollTop !== 0) gpWrap.scrollTop = 0;
+
+        // #6: Guarantee ALL 6 bowling delivery cards are keyboard & screen-reader accessible
+        var cards = document.querySelectorAll('.si-card__stack li');
+        for (var ci = 0; ci < cards.length; ci++) {
+            var li = cards[ci];
+            var box = li.querySelector('.si-card__box');
+            var cLabel = formatCardLabel(li.textContent);
+            var isDis = box && box.classList.contains('si-disabled');
+            li.setAttribute('role', 'button');
+            if (isDis) {
+                li.setAttribute('aria-disabled', 'true');
+                li.removeAttribute('tabindex');
+            } else {
+                li.removeAttribute('aria-disabled');
+                li.setAttribute('tabindex', '0');
+                bindKeyClickOnce(li);
+            }
+            li.setAttribute('aria-label', 'Bowl ' + cLabel);
+        }
+
+        // #8: Guarantee Home bottom navigation (My Profile, Leaderboard, Settings, How to play) is in tab order
+        var btmItems = document.querySelectorAll('.si-menu-btm__item');
+        for (var bi = 0; bi < btmItems.length; bi++) {
+            var bItem = btmItems[bi];
+            var bTarget = (bItem.parentElement && bItem.parentElement.tagName === 'LI') ? bItem.parentElement : bItem;
+            var bTxt = (bItem.textContent || '').replace(/\s+/g, ' ').trim();
+            if (bTxt) {
+                bTarget.setAttribute('role', 'button');
+                bTarget.setAttribute('tabindex', '0');
+                bTarget.setAttribute('aria-label', bTxt);
+                bindKeyClickOnce(bTarget);
+            }
+        }
+
+        var nodes = document.querySelectorAll('button, .si-btn, .si-list__item, .si-menu__back, .ldc-arrow-left, .si-popup__close, .ldc-close, .si-toast__close, .si-toss__coin, .si-defAtt__def, .si-defAtt__att, .si-defAtt__dice, .si-dice, .si-field__plot, span, i');
+        for (var i = 0; i < nodes.length; i++) { enhanceElement(nodes[i]); }
+        // Auto-focus primary button when a new popup/dialog opens
+        var popup = document.querySelector('.si-popup__wrap');
+        if (popup && popup !== lastFocusedModal) {
+            lastFocusedModal = popup;
+            var primary = popup.querySelector('button:not(.si-disabled), .si-btn__primary:not(.si-disabled), [role="button"][tabindex="0"]');
+            if (primary && typeof primary.focus === 'function') {
+                setTimeout(function() { try { primary.focus(); } catch(e) {} }, 120);
+            }
+        } else if (!popup) {
+            lastFocusedModal = null;
+        }
+    }
+    window.addEventListener('hashchange', function() { var gw = document.querySelector('.si-gp__wrap'); if (gw) gw.scrollTop = 0; scheduleAudit(); });
+    window.addEventListener('resize', function() { var gw = document.querySelector('.si-gp__wrap'); if (gw) gw.scrollTop = 0; });
+    function startObserver() {
+        runAudit();
+        if (typeof MutationObserver === 'function' && document.body) {
+            new MutationObserver(scheduleAudit).observe(document.body, { childList: true, subtree: true });
+        } else {
+            setInterval(runAudit, 2500);
+        }
+    }
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', startObserver); } else { startObserver(); }
+
+    console.log("♿ [TalkBack & CCCSR Engine] Active! Full accessibility applied.");
+
+})();
+
+console.log("🚀 Lockdown Cricket Engine Started!");
+
+</script>
+
+<meta charset="utf-8"/><link rel="icon" href="./favicon.ico"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="theme-color" content="#000000"/><meta name="description" content="Web site created using create-react-app"/><link rel="apple-touch-icon" href="./logo192.png"/><link rel="stylesheet" href="./css/lockdown-cricket.css"><title>React App</title><link href="./static/css/main.69eda509.chunk.css" rel="stylesheet">
+
+<style>
+
+.si-popup__wrap { z-index: 999999 !important; }
+
+.si-popup__container { z-index: 9999999 !important; }
+
+.si-popup__foot { position: relative !important; z-index: 99999999 !important; }
+
+.si-popup__foot .si-btn { position: relative !important; z-index: 99999999 !important; pointer-events: auto !important; }
+
+button.si-btn { -webkit-appearance: none !important; appearance: none !important; border: 0 !important; font: inherit !important; }
+button.si-btn__primary { background: linear-gradient(to bottom, #f5cf1a 0%, #ff9b00 100%) !important; color: #fff !important; }
+button.si-btn__secondary { border: 1px solid #1bc7ff !important; background: radial-gradient(circle at 44.91% 35.29%, #3e3e3e 0%, #000 100%) !important; color: #fff !important; }
+button.si-btn__green { background: linear-gradient(180deg, #06ef01 -14.26%, #00a407 105%) !important; color: #fff !important; }
+button.si-btn.si-disabled { opacity: .5 !important; pointer-events: none !important; }
+.si-popup__wrap .si-plyr__cta { display: block !important; z-index: 5 !important; }
+button.si-btn.si-btn__primary { background-color: #ff9b00 !important; background-image: linear-gradient(to bottom, #f5cf1a 0%, #ff9b00 100%) !important; color: #fff !important; box-shadow: 0 3px 0 0 #a65300 !important; }
+button.si-btn.si-btn__green { background-color: #00a407 !important; background-image: linear-gradient(180deg, #06ef01 -14.26%, #00a407 105%) !important; color: #fff !important; }
+.si-popup__wrap .si-plyr__det { padding-right: 32px !important; }
+.si-gp__wrap.si-p11 .si-plyr__det { padding-right: 26px !important; }
+.si-plyr__cta { right: 4px !important; width: auto !important; min-width: 24px !important; }
+.si-gp__bot-mid, .si-defAtt__cta, .si-defAtt__wrap { position: relative !important; z-index: 50 !important; pointer-events: auto !important; }
+.si-plyr__rating ul { display: flex !important; flex-wrap: nowrap !important; white-space: nowrap !important; }
+.si-plyr__cta .si-btn span { color: #fff !important; }
+.si-popup__wrap .si-plyr__det { padding-right: 24px !important; }
+
+/* === QA REPORT FIXES: FOCUS RING, LAYOUT, SCORECARD, MOBILE === */
+:focus-visible { outline: 3px solid #f5cf1a !important; outline-offset: 2px !important; }
+.si-scoreCard__wrap { position: relative !important; top: 0 !important; transform: none !important; z-index: 40 !important; }
+.si-over__wrap { position: relative !important; z-index: 35 !important; margin-top: 2px !important; }
+.si-toast__wrap { top: 58px !important; z-index: 45 !important; }
+.si-toast__wrap + .si-toast__wrap { display: none !important; }
+.si-sc__wrap { background: rgba(7, 13, 27, 0.98) !important; z-index: 999998 !important; }
+.si-sc__left, .si-sc__right { background: #0b1428 !important; position: relative !important; z-index: 2 !important; }
+.si-defAtt__wrap { position: fixed !important; top: auto !important; bottom: 8px !important; left: 50% !important; transform: translateX(-50%) !important; width: auto !important; max-width: 96vw !important; z-index: 70 !important; pointer-events: auto !important; display: flex !important; flex-direction: column !important; align-items: center !important; }
+.si-gp__bot-mid { position: fixed !important; top: auto !important; bottom: 8px !important; left: 50% !important; transform: translateX(-50%) !important; width: auto !important; max-width: 96vw !important; z-index: 70 !important; pointer-events: auto !important; }
+.si-defAtt__dice { position: relative !important; top: auto !important; bottom: auto !important; left: auto !important; transform: scale(0.75) !important; margin: 0 auto -6px auto !important; pointer-events: none !important; z-index: 65 !important; }
+.si-defAtt__cta { display: flex !important; flex-wrap: nowrap !important; justify-content: center !important; align-items: center !important; gap: 18px !important; position: relative !important; z-index: 75 !important; }
+.si-defAtt__cta .si-btn { margin: 0 !important; min-width: 118px !important; max-width: 44vw !important; position: relative !important; z-index: 76 !important; }
+.si-gp__top-left, .si-gp__top-right { z-index: 38 !important; }
+@media (max-width: 480px) {
+  .si-defAtt__cta .si-btn { min-width: 104px !important; padding: 8px 10px !important; font-size: 13px !important; }
+  .si-gp__bot-left, .si-gp__bot-right { bottom: 135px !important; }
+  .si-plyr__name { white-space: nowrap !important; overflow: visible !important; text-overflow: clip !important; font-size: 11px !important; }
+  .si-gp__wrap.si-p11 .si-plyr__det { padding-right: 4px !important; }
+}
+.si-gp__player .si-plyr__info { padding-right: 36px !important; }
+
+
+/* === v7 QA FIXES: DEDUP COMMENTARY, 390x844 LAYOUT, RESULT SCREEN, DESKTOP SCROLL === */
+/* #10: Keep only ONE commentary toast node visible (hide right-side duplicate) */
+.si-rhs .si-billboard__showCase.si-toast { display: none !important; }
+/* #18: Desktop gameplay wrapper always fits viewport without clipping score bar or over tracker */
+@media (min-width: 992px) {
+  .si-gp__wrap { height: min(100vh, 760px) !important; max-height: 100vh !important; overflow: hidden !important; }
+}
+/* #16: Portrait 390x844 layout - zero overlap, all 6 delivery cards unclipped */
+@media (max-width: 480px) {
+  .si-scoreCard__wrap { font-size: 11px !important; padding: 2px 4px !important; min-height: 36px !important; }
+  .si-scoreCard__mid { display: flex !important; flex-direction: column !important; align-items: center !important; justify-content: center !important; line-height: 1.15 !important; gap: 1px !important; }
+  .si-scoreCard__result, .si-scoreCard__cta { position: static !important; transform: none !important; margin: 0 !important; font-size: 9px !important; }
+  .si-over__wrap { margin-top: 2px !important; padding: 2px 6px !important; z-index: 39 !important; }
+  .si-gp__top-left, .si-gp__top-right { margin-top: 26px !important; font-size: 10px !important; max-width: 48vw !important; }
+  .si-gp__bot-left, .si-gp__bot-right { bottom: 168px !important; }
+  .si-card__stack { display: flex !important; justify-content: center !important; align-items: flex-end !important; width: 98vw !important; max-width: 384px !important; gap: 3px !important; padding: 0 2px !important; margin: 0 auto !important; }
+  .si-card__stack li { flex: 1 1 0 !important; min-width: 0 !important; max-width: 60px !important; margin: 0 !important; }
+  .si-card__box { width: 100% !important; min-width: 0 !important; padding: 4px 2px !important; }
+  .si-card__box-txt, .si-card__box span { font-size: 8px !important; line-height: 1.1 !important; word-break: break-word !important; }
+  .si-gp__target, .si-target__wrap { z-index: 42 !important; font-size: 11px !important; max-width: 96vw !important; text-align: center !important; margin: 2px auto !important; }
+  /* #17: Result screen 390x844 - prevent score overlap and awkward 3-line batsman wrapping */
+  .si-score__teams { display: flex !important; flex-direction: column !important; align-items: center !important; gap: 8px !important; }
+  .si-score__teamA, .si-score__teamB { position: static !important; width: auto !important; margin: 0 !important; white-space: nowrap !important; }
+  .si-score__info { display: flex !important; flex-direction: column !important; align-items: center !important; gap: 2px !important; }
+  .si-popup__wrap .si-plyr__name, .si-popup__wrap .si-plyr__scr { white-space: nowrap !important; font-size: 11px !important; }
+}
+
+</style>
+
+</head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div><script>!function(e){function t(t){for(var n,c,i=t[0],u=t[1],f=t[2],s=0,d=[];s<i.length;s++)c=i[s],Object.prototype.hasOwnProperty.call(o,c)&&o[c]&&d.push(o[c][0]),o[c]=0;for(n in u)Object.prototype.hasOwnProperty.call(u,n)&&(e[n]=u[n]);for(l&&l(t);d.length;)d.shift()();return a.push.apply(a,f||[]),r()}function r(){for(var e,t=0;t<a.length;t++){for(var r=a[t],n=!0,i=1;i<r.length;i++){var u=r[i];0!==o[u]&&(n=!1)}n&&(a.splice(t--,1),e=c(c.s=r[0]))}return e}var n={},o={27:0},a=[];function c(t){if(n[t])return n[t].exports;var r=n[t]={i:t,l:!1,exports:{}};return e[t].call(r.exports,r,r.exports,c),r.l=!0,r.exports}c.e=function(e){var t=[],r=o[e];if(0!==r)if(r)t.push(r[2]);else{var n=new Promise((function(t,n){r=o[e]=[t,n]}));t.push(r[2]=n);var a,i=document.createElement("script");i.charset="utf-8",i.timeout=120,c.nc&&i.setAttribute("nonce",c.nc),i.src=function(e){return c.p+"static/js/"+({1:"Arcade",2:"CoinToss",3:"FAQ",4:"GameCreated",5:"GameResult",6:"Gameplay",7:"Home",8:"HowToPlay",9:"InteractiveTutorial",10:"JoinGame",11:"Leaderboard",12:"Login",13:"MyProfile",14:"Online",15:"Privacy",16:"Register",17:"SelectAvatar",18:"SelectOvers",19:"SelectPlayersnew",20:"SelectTeamnew",21:"SelectVenue",22:"Settings",23:"Solo",24:"VerifyEmail",25:"WatchVideo"}[e]||e)+"."+{1:"83faffed",2:"ddb649da",3:"cb325daf",4:"b921610b",5:"f7542d03",6:"36051f07",7:"dae77249",8:"4d0b822e",9:"d053f01b",10:"ca04646c",11:"8f19796c",12:"58265855",13:"cfe0afd9",14:"3b3b8bb3",15:"6c0ff66b",16:"7378f4bd",17:"933d9ebc",18:"ea448069",19:"a4748226",20:"44faf8e6",21:"1564157b",22:"00b0d942",23:"71566913",24:"84e7617a",25:"0c4231ff"}[e]+".chunk.js"}(e);var u=new Error;a=function(t){i.onerror=i.onload=null,clearTimeout(f);var r=o[e];if(0!==r){if(r){var n=t&&("load"===t.type?"missing":t.type),a=t&&t.target&&t.target.src;u.message="Loading chunk "+e+" failed.\n("+n+": "+a+")",u.name="ChunkLoadError",u.type=n,u.request=a,r[1](u)}o[e]=void 0}};var f=setTimeout((function(){a({type:"timeout",target:i})}),12e4);i.onerror=i.onload=a,document.head.appendChild(i)}return Promise.all(t)},c.m=e,c.c=n,c.d=function(e,t,r){c.o(e,t)||Object.defineProperty(e,t,{enumerable:!0,get:r})},c.r=function(e){"undefined"!=typeof Symbol&&Symbol.toStringTag&&Object.defineProperty(e,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(e,"__esModule",{value:!0})},c.t=function(e,t){if(1&t&&(e=c(e)),8&t)return e;if(4&t&&"object"==typeof e&&e&&e.__esModule)return e;var r=Object.create(null);if(c.r(r),Object.defineProperty(r,"default",{enumerable:!0,value:e}),2&t&&"string"!=typeof e)for(var n in e)c.d(r,n,function(t){return e[t]}.bind(null,n));return r},c.n=function(e){var t=e&&e.__esModule?function(){return e.default}:function(){return e};return c.d(t,"a",t),t},c.o=function(e,t){return Object.prototype.hasOwnProperty.call(e,t)},c.p="./",c.oe=function(e){throw console.error(e),e};var i=this.webpackJsonplockdowncricket=this.webpackJsonplockdowncricket||[],u=i.push.bind(i);i.push=t,i=i.slice();for(var f=0;f<i.length;f++)t(i[f]);var l=u;r()}([])</script><script src="./static/js/vendor.61cf4309.chunk.js"></script><script src="./static/js/main.6f92de0c.chunk.js"></script><!-- Online mode uses the React SelectTeam/WaitingPlayers queue flow. --></body></html>

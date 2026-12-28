@@ -177,10 +177,66 @@ app.use((req, res, next) => {
 });
 
 // Serve web frontend assets (active_game_assets takes precedence over public)
-app.use(express.static(path.join(__dirname, '..', 'active_game_assets')));
-app.use(express.static(path.join(__dirname, '..', 'public')));
+const zlib = require('zlib');
+const _activeAssetsDir = fs.existsSync(path.join(__dirname, 'active_game_assets'))
+  ? path.join(__dirname, 'active_game_assets')
+  : path.join(__dirname, '..', 'active_game_assets');
+const _publicAssetsDir = fs.existsSync(path.join(__dirname, 'public'))
+  ? path.join(__dirname, 'public')
+  : path.join(__dirname, '..', 'public');
+const _gzipCache = new Map();
+const _gzipMime = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml'
+};
+
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const reqPath = (req.path || '/');
+  if (reqPath.startsWith('/ldsocket') || reqPath.startsWith('/services') || reqPath === '/health' || reqPath === '/download') return next();
+  const accept = String(req.headers['accept-encoding'] || '');
+  if (!accept.includes('gzip')) return next();
+  const rel = reqPath === '/' ? 'index.html' : reqPath.replace(/^\/+/, '');
+  const ext = path.extname(rel).toLowerCase();
+  if (!_gzipMime[ext]) return next();
+  let filePath = null;
+  for (const dir of [_activeAssetsDir, _publicAssetsDir]) {
+    const candidate = path.resolve(dir, rel);
+    if (!candidate.startsWith(path.resolve(dir) + path.sep)) continue;
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) { filePath = candidate; break; }
+  }
+  if (!filePath) return next();
+  try {
+    let entry = _gzipCache.get(filePath);
+    if (!entry) {
+      const gz = zlib.gzipSync(fs.readFileSync(filePath));
+      entry = { gz };
+      if (_gzipCache.size < 120) _gzipCache.set(filePath, entry);
+    }
+    res.setHeader('Content-Type', _gzipMime[ext]);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Vary', 'Accept-Encoding');
+    res.setHeader('Cache-Control', rel === 'index.html' ? 'no-cache' : 'public, max-age=3600');
+    res.setHeader('Content-Length', String(entry.gz.length));
+    if (req.method === 'HEAD') return res.end();
+    return res.end(entry.gz);
+  } catch (e) {
+    return next();
+  }
+});
+
+app.use(express.static(_activeAssetsDir, { maxAge: '1h' }));
+app.use(express.static(_publicAssetsDir, { maxAge: '1h' }));
 
 app.get('/', (req, res) => {
+  const indexHtml = path.join(_activeAssetsDir, 'index.html');
+  if (fs.existsSync(indexHtml)) {
+    res.setHeader('Cache-Control', 'no-cache');
+    return res.sendFile(indexHtml);
+  }
   res.send('🏏 Lockdown Cricket Live Game Server is Running Online!');
 });
 

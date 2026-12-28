@@ -1,0 +1,724 @@
+<!doctype html><html lang="en"><head>
+
+<style>
+
+/* Fix UI option visibility & scrolling issues */
+
+.si-gp__wrap.si-p11 .si-gp__bot {
+
+    position: fixed !important;
+
+    bottom: 8px !important;
+
+    left: 0 !important;
+
+    right: 0 !important;
+
+    height: 65px !important;
+
+    display: flex !important;
+
+    align-items: center !important;
+
+    justify-content: center !important;
+
+    z-index: 999999 !important;
+
+    background: rgba(0, 15, 45, 0.9) !important;
+
+    border-top: 1px solid rgba(255, 255, 255, 0.25) !important;
+
+}
+
+.si-gp__wrap.si-p11 .si-gp__mid {
+
+    min-height: 380px !important;
+
+    max-height: calc(100vh - 160px) !important;
+
+    padding-bottom: 75px !important;
+
+    overflow-y: auto !important;
+
+}
+
+.si-btn__primary, .si-btn__secondary {
+
+    opacity: 1 !important;
+
+    pointer-events: auto !important;
+
+    cursor: pointer !important;
+
+}
+
+
+
+.si-gp__mid {
+
+    min-height: 480px !important;
+
+    height: auto !important;
+
+    max-height: 520px !important;
+
+    opacity: 1 !important;
+
+    visibility: visible !important;
+
+    display: block !important;
+
+}
+
+.ScrollbarsCustom {
+
+    min-height: 480px !important;
+
+    height: 100% !important;
+
+}
+
+.ScrollbarsCustom-Content {
+
+    opacity: 1 !important;
+
+    visibility: visible !important;
+
+}
+
+.optionwrp, .scrollLeague {
+
+    opacity: 1 !important;
+
+    visibility: visible !important;
+
+    display: block !important;
+
+}
+
+.si-plyr__item {
+
+    opacity: 1 !important;
+
+    visibility: visible !important;
+
+}
+
+* {
+
+    outline: none !important;
+
+}
+
+button.si-btn { -webkit-appearance: none !important; appearance: none !important; border: 0 !important; font: inherit !important; }
+button.si-btn__primary { background: linear-gradient(to bottom, #f5cf1a 0%, #ff9b00 100%) !important; color: #fff !important; }
+button.si-btn__secondary { border: 1px solid #1bc7ff !important; background: radial-gradient(circle at 44.91% 35.29%, #3e3e3e 0%, #000 100%) !important; color: #fff !important; }
+button.si-btn__green { background: linear-gradient(180deg, #06ef01 -14.26%, #00a407 105%) !important; color: #fff !important; }
+button.si-btn.si-disabled { opacity: .5 !important; pointer-events: none !important; }
+</style>
+
+
+
+<script>
+if (typeof window !== "undefined" && window.location && window.location.origin) {
+    window.__LIVE_SERVER_URL = window.location.origin;
+}
+</script>
+<script src="./socket.io.min.js"></script>
+<script src="./offline_bundle.js"></script>
+
+<script>
+
+// 1. On-Screen Visual Log Overlay
+
+(function() {
+
+    var logs = [];
+
+    function renderLogs() {
+
+        var el = document.getElementById('debug-log-overlay');
+
+        if (!el) {
+
+            el = document.createElement('div');
+
+            el.id = 'debug-log-overlay';
+
+            el.style.cssText = "display:none;position:fixed;bottom:0;left:0;right:0;max-height:45vh;background:rgba(0,0,0,0.85);color:#00ff66;font-size:11px;font-family:monospace;padding:6px;z-index:9999999;overflow-y:auto;pointer-events:none;white-space:pre-wrap;border-top:2px solid #00ff66;";
+
+            if (document.body) {
+
+                document.body.appendChild(el);
+
+            } else {
+
+                document.addEventListener('DOMContentLoaded', function() {
+
+                    document.body.appendChild(el);
+
+                });
+
+            }
+
+        }
+
+        if (el) {
+
+            el.innerText = logs.slice(-8).join("\n");
+
+        }
+
+    }
+
+
+
+    function addLog(tag, args) {
+
+        var msg = "";
+
+        try {
+
+            msg = Array.prototype.slice.call(args).map(function(a) {
+
+                return (typeof a === 'object') ? JSON.stringify(a) : String(a);
+
+            }).join(" ");
+
+        } catch(e) { msg = String(args[0]); }
+
+        logs.push(tag + " " + msg);
+
+        renderLogs();
+
+    }
+
+
+
+    var _log = console.log, _err = console.error, _warn = console.warn;
+
+    console.log = function() { addLog("[LOG]", arguments); _log.apply(console, arguments); };
+
+    console.error = function() { addLog("❌[ERR]", arguments); _err.apply(console, arguments); };
+
+    console.warn = function() { addLog("⚠️[WARN]", arguments); _warn.apply(console, arguments); };
+
+
+
+    window.onerror = function(msg, url, line, col, err) {
+
+        addLog("🚨[FATAL]", [msg, "at", (url ? url.split('/').pop() : 'inline') + ":" + line + ":" + col]);
+
+        return true;
+
+    };
+
+    window.addEventListener('unhandledrejection', function(event) {
+
+        addLog("💥[REJECT]", [event.reason ? (event.reason.message || event.reason) : "unknown"]);
+
+        event.preventDefault();
+
+    });
+
+})();
+
+
+
+// 2. Android WebView Environment
+
+window.isWebView = true;
+
+window.getNativeDeviceId = function() { return "device_mobile_android_07"; };
+
+
+
+// 3. Ensure Route navigates to Home
+
+if (!window.location.hash || window.location.hash === '#' || window.location.hash === '#/') {
+
+    window.location.hash = '#/home';
+
+}
+
+
+
+// 4. Pre-populated Storage & Auto-Login
+
+try {
+
+    localStorage.setItem("isTutorialShown", "true");
+
+    // Keep the player's saved sound preference.
+
+    // Keep the player's saved music preference.
+
+    localStorage.setItem("isFirstTimeUser", "false");
+
+    if (!localStorage.getItem("selectedCommentary")) {
+
+        localStorage.setItem("selectedCommentary", "1"); // Default: Tracer bullet
+
+    }
+
+} catch(e) {}
+
+
+
+var dummyUser = {
+
+    GUID: "user_cricket_07",
+
+    guid: "user_cricket_07",
+
+    userName: "CricketCaptain",
+
+    isRegistered: "1",
+
+    isVerified: "1",
+
+    totalCoins: 10000,
+
+    clientId: 1
+
+};
+
+window.__LC_USER = dummyUser;
+
+var userStr = JSON.stringify(dummyUser);
+
+try {
+
+    document.cookie = "DMCRK_RAW=" + encodeURIComponent(userStr) + "; path=/; max-age=31536000";
+
+    document.cookie = "DMCRK_007=guest_token_123; path=/; max-age=31536000";
+
+    localStorage.setItem("DMCRK_RAW", encodeURIComponent(userStr));
+
+    localStorage.setItem("DMCRK_007", "guest_token_123");
+
+} catch(e) {}
+
+
+
+// 5. Robust Game Audio Manager (No-Duck on TalkBack/CCCSR, No-Duplicate)
+
+window.__GameAudioManager = {
+
+    bgAudio: null,
+
+    isMusicOn: function() {
+
+        try { return localStorage.getItem("isMusicOn") !== "false"; } catch(e) { return true; }
+
+    },
+
+    isSoundOn: function() {
+
+        try { return localStorage.getItem("isSoundOn") !== "false"; } catch(e) { return true; }
+
+    },
+
+    playBGM: function(fileName) {
+
+        if (!fileName || !this.isMusicOn() || window.isMuted) {
+
+            this.stopBGM();
+
+            return;
+
+        }
+
+        var clean = fileName.replace(/\.mp3$/i, '').replace(/^(audios\/|static-assets\/audios\/)/i, '');
+
+        if (!clean) {
+
+            this.stopBGM();
+
+            return;
+
+        }
+
+
+
+        if (!this.bgAudio) {
+
+            this.bgAudio = new Audio();
+
+            this.bgAudio.id = "global_game_bgm";
+
+            this.bgAudio.loop = true;
+
+            this.bgAudio.preload = "auto";
+
+        }
+
+
+
+        var expectedEnd = clean + '.mp3';
+
+        if (!this.bgAudio.paused && this.bgAudio.src && this.bgAudio.src.indexOf(expectedEnd) !== -1) {
+
+            this.bgAudio.volume = 0.35; // NORMAL VOLUME, stays steady!
+
+            return;
+
+        }
+
+
+
+        this.bgAudio.src = './' + clean + '.mp3';
+        this.bgAudio.volume = 0.35; // NORMAL VOLUME, immune to Android OS ducking on TalkBack/CCCSR swipe!
+        var p = this.bgAudio.play();
+        if (p !== undefined) {
+            p.catch(function(err) {
+                if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return;
+                if (window.__GameAudioManager.bgAudio && window.__GameAudioManager.bgAudio.error) {
+                    window.__GameAudioManager.bgAudio.src = './audios/' + clean + '.mp3';
+                    window.__GameAudioManager.bgAudio.play().catch(function(){});
+                }
+            });
+        }
+
+    },
+
+    stopBGM: function() {
+
+        if (this.bgAudio) {
+
+            try {
+
+                this.bgAudio.pause();
+
+                this.bgAudio.currentTime = 0;
+
+            } catch(e) {}
+
+        }
+
+    },
+
+    playCommentary: function(fileName) {
+        this.playSFX(fileName, true);
+    },
+
+    playSFX: function(fileName, isCommentary) {
+        if (!fileName || !this.isSoundOn() || window.isMuted) return;
+        var clean = fileName.replace(/\.mp3$/i, '').replace(/^(audios\/|static-assets\/audios\/)/i, '');
+        if (!clean) return;
+        var isComm = !!isCommentary || clean.indexOf('tg_') === 0 || clean.indexOf('h_') === 0 || clean.indexOf('rs_') === 0 || clean.indexOf('comm_') === 0;
+
+        if (this._inSFX) return;
+        this._inSFX = true;
+        try {
+        // Try Native appInterface SoundPool first (skip JS fallback to prevent recursion)
+        var playedNatively = false;
+        if (window.appInterface && !window.appInterface.__isFallback && typeof window.appInterface.playSounds === "function") {
+            try {
+                window.appInterface.playSounds(clean, false, isComm);
+                playedNatively = true;
+            } catch(e) {
+                playedNatively = false;
+            }
+        }
+
+        // HTML5 Audio fallback / guarantee if native interface absent
+        if (!playedNatively) {
+            try {
+                var sfx = new Audio('./' + clean + '.mp3');
+                sfx.volume = isComm ? 1.0 : 0.8;
+                var p = sfx.play();
+                if (p !== undefined) {
+                    p.catch(function(err) {
+                        if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) return;
+                        if (sfx.error) {
+                            var sfx2 = new Audio('./audios/' + clean + '.mp3');
+                            sfx2.volume = isComm ? 1.0 : 0.8;
+                            sfx2.play().catch(function(){});
+                        }
+                    });
+                }
+            } catch(e) {}
+        }
+        } finally { this._inSFX = false; }
+    }
+};
+
+// Global Accessibility & TTS Engine
+window.speakTTS = function(text) {
+    if (!text) return;
+    try {
+        if (typeof window.announceLive === "function") {
+            window.announceLive(text);
+        } else {
+            var liveEl = document.getElementById('a11y-live-announcer');
+            if (liveEl) {
+                liveEl.innerText = '';
+                setTimeout(function() { liveEl.innerText = text; }, 50);
+            }
+        }
+    } catch(e) {}
+};
+
+
+
+// Fallback appInterface dummy if not present
+
+if (typeof window.appInterface === "undefined" || !window.appInterface) {
+
+    window.appInterface = {
+        __isFallback: true,
+        playSounds: function(fileName, isBackground, isAudioCommentary) {
+
+            if (isBackground) {
+
+                fileName ? window.__GameAudioManager.playBGM(fileName) : window.__GameAudioManager.stopBGM();
+
+            } else {
+
+                window.__GameAudioManager.playSFX(fileName, isAudioCommentary);
+
+            }
+
+        }
+
+    };
+
+}
+
+
+
+// 6. Comprehensive TalkBack & CCCSR Accessibility Engine
+
+(function setupTalkBackAccessibility() {
+
+    function announceLive(msg) {
+
+        var liveEl = document.getElementById('a11y-live-announcer');
+
+        if (!liveEl) {
+
+            liveEl = document.createElement('div');
+
+            liveEl.id = 'a11y-live-announcer';
+
+            liveEl.setAttribute('aria-live', 'assertive');
+
+            liveEl.setAttribute('aria-atomic', 'true');
+
+            liveEl.style.cssText = 'position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;';
+
+            (document.body || document.documentElement).appendChild(liveEl);
+
+        }
+
+        liveEl.innerText = msg;
+
+    }
+
+
+
+    function enhanceElement(el) { if (!el || el.nodeType !== 1 || el.getAttribute("aria-hidden") === "true" || (el.closest && el.closest('[aria-hidden="true"]'))) return;
+
+
+
+        // Confirm button in popups (.si-popup__foot .si-btn)
+
+        if (el.classList.contains('si-btn') && el.closest('.si-popup__foot')) {
+
+            el.setAttribute('role', 'button');
+
+            el.setAttribute('tabindex', '0');
+
+            if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', el.innerText.trim() || 'Confirm Selection');
+
+            if (!el._hasA11yKey) {
+
+                el._hasA11yKey = true;
+
+                el.addEventListener('keydown', function(ev) {
+
+                    if (ev.key === 'Enter' || ev.key === ' ' || ev.keyCode === 13 || ev.keyCode === 32) {
+
+                        ev.preventDefault();
+
+                        el.click();
+
+                    }
+
+                });
+
+            }
+
+        }
+
+
+
+        // Back button
+
+        if (el.classList.contains('si-menu__back') || el.classList.contains('ldc-arrow-left') || el.querySelector('.ldc-arrow-left')) {
+
+            el.setAttribute('role', 'button');
+
+            if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Back Button');
+
+            el.setAttribute('tabindex', '0');
+
+        }
+
+
+
+        // Close buttons
+
+        if (el.classList.contains('si-popup__close') || el.classList.contains('ldc-close') || el.classList.contains('si-toast__close')) {
+
+            el.setAttribute('role', 'button');
+
+            el.setAttribute('aria-label', 'Close');
+
+            el.setAttribute('tabindex', '0');
+
+        }
+
+
+
+        // Coin toss
+
+        if (el.classList.contains('si-toss__coin')) {
+
+            el.setAttribute('role', 'button');
+
+            el.setAttribute('aria-label', 'Coin Toss: Double tap to flip');
+
+            el.setAttribute('tabindex', '0');
+
+        }
+
+
+
+        // Defend & Attack buttons
+
+        if (el.classList.contains('si-defAtt__def') || el.innerText === 'DEFEND') {
+
+            el.setAttribute('role', 'button');
+
+            el.setAttribute('aria-label', 'Defend (1 Dice)');
+
+            el.setAttribute('tabindex', '0');
+
+        }
+
+        if (el.classList.contains('si-defAtt__att') || el.innerText === 'ATTACK') {
+
+            el.setAttribute('role', 'button');
+
+            el.setAttribute('aria-label', 'Attack (2 Dice)');
+
+            el.setAttribute('tabindex', '0');
+
+        }
+
+
+
+        // Dice
+
+        if (el.classList.contains('si-defAtt__dice') || el.classList.contains('si-dice')) {
+
+            el.setAttribute('role', 'button');
+
+            el.setAttribute('aria-label', 'Dice: Double tap to roll');
+
+            el.setAttribute('tabindex', '0');
+
+        }
+
+
+
+        // Hide decorative empty icons so TalkBack never says "Blank"
+
+        if ((el.tagName === 'SPAN' || el.tagName === 'I') && !el.innerText.trim() && !el.getAttribute('aria-label') && !el.getAttribute('role')) {
+
+            el.setAttribute('aria-hidden', 'true');
+
+        }
+
+
+
+        // Generic buttons with no text
+
+        if (el.tagName === 'BUTTON' || (el.className && typeof el.className === 'string' && el.className.indexOf('si-btn') !== -1)) {
+
+            if (!el.getAttribute('tabindex')) el.setAttribute('tabindex', '0');
+
+            if (!el.getAttribute('role')) el.setAttribute('role', 'button');
+
+            if (!el.innerText.trim() && !el.getAttribute('aria-label')) {
+
+                el.setAttribute('aria-label', 'Button');
+
+            }
+
+        }
+
+    }
+
+
+
+    function runAudit() {
+
+        var all = document.querySelectorAll('*');
+
+        for (var i = 0; i < all.length; i++) {
+
+            enhanceElement(all[i]);
+
+        }
+
+    }
+
+
+
+    document.addEventListener('DOMContentLoaded', runAudit);
+
+    setInterval(runAudit, 800);
+
+
+
+    console.log("♿ [TalkBack & CCCSR Engine] Active! Full accessibility applied.");
+
+})();
+
+console.log("🚀 Lockdown Cricket Engine Started!");
+
+</script>
+
+<meta charset="utf-8"/><link rel="icon" href="./favicon.ico"/><meta name="viewport" content="width=device-width,initial-scale=1"/><meta name="theme-color" content="#000000"/><meta name="description" content="Web site created using create-react-app"/><link rel="apple-touch-icon" href="./logo192.png"/><link rel="stylesheet" href="./css/lockdown-cricket.css"><title>React App</title><link href="./static/css/main.69eda509.chunk.css" rel="stylesheet">
+
+<style>
+
+.si-popup__wrap { z-index: 999999 !important; }
+
+.si-popup__container { z-index: 9999999 !important; }
+
+.si-popup__foot { position: relative !important; z-index: 99999999 !important; }
+
+.si-popup__foot .si-btn { position: relative !important; z-index: 99999999 !important; pointer-events: auto !important; }
+
+button.si-btn { -webkit-appearance: none !important; appearance: none !important; border: 0 !important; font: inherit !important; }
+button.si-btn__primary { background: linear-gradient(to bottom, #f5cf1a 0%, #ff9b00 100%) !important; color: #fff !important; }
+button.si-btn__secondary { border: 1px solid #1bc7ff !important; background: radial-gradient(circle at 44.91% 35.29%, #3e3e3e 0%, #000 100%) !important; color: #fff !important; }
+button.si-btn__green { background: linear-gradient(180deg, #06ef01 -14.26%, #00a407 105%) !important; color: #fff !important; }
+button.si-btn.si-disabled { opacity: .5 !important; pointer-events: none !important; }
+.si-popup__wrap .si-plyr__cta { display: block !important; z-index: 5 !important; }
+button.si-btn.si-btn__primary { background-color: #ff9b00 !important; background-image: linear-gradient(to bottom, #f5cf1a 0%, #ff9b00 100%) !important; color: #fff !important; box-shadow: 0 3px 0 0 #a65300 !important; }
+button.si-btn.si-btn__green { background-color: #00a407 !important; background-image: linear-gradient(180deg, #06ef01 -14.26%, #00a407 105%) !important; color: #fff !important; }
+.si-popup__wrap .si-plyr__det { padding-right: 32px !important; }
+.si-gp__wrap.si-p11 .si-plyr__det { padding-right: 26px !important; }
+.si-plyr__cta { right: 4px !important; width: auto !important; min-width: 24px !important; }
+.si-gp__bot-mid, .si-defAtt__cta, .si-defAtt__wrap { position: relative !important; z-index: 50 !important; pointer-events: auto !important; }
+.si-plyr__rating ul { display: flex !important; flex-wrap: nowrap !important; white-space: nowrap !important; }
+.si-plyr__cta .si-btn span { color: #fff !important; }
+.si-popup__wrap .si-plyr__det { padding-right: 24px !important; }
+</style>
+
+</head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div><script>!function(e){function t(t){for(var n,c,i=t[0],u=t[1],f=t[2],s=0,d=[];s<i.length;s++)c=i[s],Object.prototype.hasOwnProperty.call(o,c)&&o[c]&&d.push(o[c][0]),o[c]=0;for(n in u)Object.prototype.hasOwnProperty.call(u,n)&&(e[n]=u[n]);for(l&&l(t);d.length;)d.shift()();return a.push.apply(a,f||[]),r()}function r(){for(var e,t=0;t<a.length;t++){for(var r=a[t],n=!0,i=1;i<r.length;i++){var u=r[i];0!==o[u]&&(n=!1)}n&&(a.splice(t--,1),e=c(c.s=r[0]))}return e}var n={},o={27:0},a=[];function c(t){if(n[t])return n[t].exports;var r=n[t]={i:t,l:!1,exports:{}};return e[t].call(r.exports,r,r.exports,c),r.l=!0,r.exports}c.e=function(e){var t=[],r=o[e];if(0!==r)if(r)t.push(r[2]);else{var n=new Promise((function(t,n){r=o[e]=[t,n]}));t.push(r[2]=n);var a,i=document.createElement("script");i.charset="utf-8",i.timeout=120,c.nc&&i.setAttribute("nonce",c.nc),i.src=function(e){return c.p+"static/js/"+({1:"Arcade",2:"CoinToss",3:"FAQ",4:"GameCreated",5:"GameResult",6:"Gameplay",7:"Home",8:"HowToPlay",9:"InteractiveTutorial",10:"JoinGame",11:"Leaderboard",12:"Login",13:"MyProfile",14:"Online",15:"Privacy",16:"Register",17:"SelectAvatar",18:"SelectOvers",19:"SelectPlayersnew",20:"SelectTeamnew",21:"SelectVenue",22:"Settings",23:"Solo",24:"VerifyEmail",25:"WatchVideo"}[e]||e)+"."+{1:"83faffed",2:"ddb649da",3:"cb325daf",4:"b921610b",5:"f7542d03",6:"36051f07",7:"dae77249",8:"4d0b822e",9:"d053f01b",10:"ca04646c",11:"8f19796c",12:"58265855",13:"cfe0afd9",14:"3b3b8bb3",15:"6c0ff66b",16:"7378f4bd",17:"933d9ebc",18:"ea448069",19:"a4748226",20:"44faf8e6",21:"1564157b",22:"00b0d942",23:"71566913",24:"84e7617a",25:"0c4231ff"}[e]+".chunk.js"}(e);var u=new Error;a=function(t){i.onerror=i.onload=null,clearTimeout(f);var r=o[e];if(0!==r){if(r){var n=t&&("load"===t.type?"missing":t.type),a=t&&t.target&&t.target.src;u.message="Loading chunk "+e+" failed.\n("+n+": "+a+")",u.name="ChunkLoadError",u.type=n,u.request=a,r[1](u)}o[e]=void 0}};var f=setTimeout((function(){a({type:"timeout",target:i})}),12e4);i.onerror=i.onload=a,document.head.appendChild(i)}return Promise.all(t)},c.m=e,c.c=n,c.d=function(e,t,r){c.o(e,t)||Object.defineProperty(e,t,{enumerable:!0,get:r})},c.r=function(e){"undefined"!=typeof Symbol&&Symbol.toStringTag&&Object.defineProperty(e,Symbol.toStringTag,{value:"Module"}),Object.defineProperty(e,"__esModule",{value:!0})},c.t=function(e,t){if(1&t&&(e=c(e)),8&t)return e;if(4&t&&"object"==typeof e&&e&&e.__esModule)return e;var r=Object.create(null);if(c.r(r),Object.defineProperty(r,"default",{enumerable:!0,value:e}),2&t&&"string"!=typeof e)for(var n in e)c.d(r,n,function(t){return e[t]}.bind(null,n));return r},c.n=function(e){var t=e&&e.__esModule?function(){return e.default}:function(){return e};return c.d(t,"a",t),t},c.o=function(e,t){return Object.prototype.hasOwnProperty.call(e,t)},c.p="./",c.oe=function(e){throw console.error(e),e};var i=this.webpackJsonplockdowncricket=this.webpackJsonplockdowncricket||[],u=i.push.bind(i);i.push=t,i=i.slice();for(var f=0;f<i.length;f++)t(i[f]);var l=u;r()}([])</script><script src="./static/js/vendor.61cf4309.chunk.js"></script><script src="./static/js/main.6f92de0c.chunk.js"></script><!-- Online mode uses the React SelectTeam/WaitingPlayers queue flow. --></body></html>
